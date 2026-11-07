@@ -15,6 +15,7 @@ import core;
 export struct SwapchainContext {
     VkSwapchainKHR swapchain;
     VkFormat format;
+    VkExtent2D extent;
 };
 
 VkSurfaceFormatKHR chooseSurfaceFormat(
@@ -55,7 +56,7 @@ VkExtent2D chooseExtent(GLFWwindow* window,
 }
 
 export SwapchainContext createSwapchain(GLFWwindow* window,
-                                        vk::CoreContext coreContext) {
+                                        vk::CoreContext& coreContext) {
     SwapchainContext context;
 
     uint32_t formatCount;
@@ -77,6 +78,7 @@ export SwapchainContext createSwapchain(GLFWwindow* window,
         chooseSurfaceFormat(availableFormats, VK_FORMAT_R8G8B8A8_SRGB,
                             VK_COLORSPACE_SRGB_NONLINEAR_KHR);
 
+    context.extent = surfaceCapabilities.currentExtent;
     context.format = surfaceFormat.format;
 
     std::vector<uint32_t> familyIndices;

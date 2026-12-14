@@ -1,16 +1,14 @@
-module;
+#include "vk/core/device.h"
 
 #include <vulkan/vulkan_core.h>
 
 #include <vector>
 
-export module core:device;
+#include "vk/core/pdevice.h"
+#include "vk/utils.h"
 
-import :pdevice;
-import vkUtils;
-
-export VkDevice createDevice(VkPhysicalDevice physDevice,
-                             QueueFamiliesContext familiesContext) {
+VkDevice createDevice(VkPhysicalDevice physDevice,
+                      QueueFamiliesContext familiesContext) {
     std::vector<const char*> deviceExt = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 
     VkPhysicalDeviceVulkan13Features vk13Features{};
@@ -19,6 +17,7 @@ export VkDevice createDevice(VkPhysicalDevice physDevice,
     vk13Features.synchronization2 = VK_TRUE;
 
     std::vector<uint32_t> uniqueFamilies;
+
     uniqueFamilies.push_back(familiesContext.graphicsFamily.value());
 
     if (!familiesContext.isUnifiedQueue()) {
@@ -51,7 +50,7 @@ export VkDevice createDevice(VkPhysicalDevice physDevice,
 
     VkDevice device;
 
-    vkUtils::checkResult(
+    vk_utils::checkResult(
         vkCreateDevice(physDevice, &createInfo, nullptr, &device));
 
     return device;

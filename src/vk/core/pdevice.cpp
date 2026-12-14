@@ -1,34 +1,13 @@
 
-module;
+#include "pdevice.h"
 
 #include <vulkan/vulkan_core.h>
 
 #include <cstdint>
-#include <optional>
-#include <print>
 #include <string_view>
 #include <vector>
 
-export module core:pdevice;
-
-struct QueueFamiliesContext {
-    std::optional<uint32_t> graphicsFamily;
-    std::optional<uint32_t> presentFamily;
-
-    [[nodiscard]] bool isUnifiedQueue() const {
-        return graphicsFamily.has_value() && presentFamily.has_value() &&
-               graphicsFamily.value() == presentFamily.value();
-    }
-
-    [[nodiscard]] bool isComplete() const {
-        return graphicsFamily.has_value() && presentFamily.has_value();
-    }
-};
-
-struct PhysicalDeviceContext {
-    VkPhysicalDevice physDevice = VK_NULL_HANDLE;
-    QueueFamiliesContext familiesContext;
-};
+#include "fmt/base.h"
 
 int32_t rateDevice(VkPhysicalDevice pDevice) {
     VkPhysicalDeviceProperties props;
@@ -106,8 +85,8 @@ QueueFamiliesContext findQueueFamilies(VkPhysicalDevice pDevice,
     return context;
 }
 
-export PhysicalDeviceContext pickPhysicalDevice(VkInstance instance,
-                                                VkSurfaceKHR surface) {
+std::pair<VkPhysicalDevice, QueueFamiliesContext> pickPhysicalDevice(
+    VkInstance instance, VkSurfaceKHR surface) {
     uint32_t pDeviceCount;
     vkEnumeratePhysicalDevices(instance, &pDeviceCount, nullptr);
 
@@ -133,7 +112,7 @@ export PhysicalDeviceContext pickPhysicalDevice(VkInstance instance,
         }
     }
 
-    std::println(
+    fmt::println(
         "Queue families: \n  Graphic: {}\n  Present: {}\n  Is unified: {}",
         bestQueueFamilies.graphicsFamily.has_value(),
         bestQueueFamilies.presentFamily.has_value(),
@@ -141,7 +120,7 @@ export PhysicalDeviceContext pickPhysicalDevice(VkInstance instance,
 
     VkPhysicalDeviceProperties deviceProperties;
     vkGetPhysicalDeviceProperties(bestPhysDevice, &deviceProperties);
-    std::println("Selected gpu: {}", deviceProperties.deviceName);
+    fmt::println("Selected gpu: {}", deviceProperties.deviceName);
 
-    return {.physDevice = bestPhysDevice, .familiesContext = bestQueueFamilies};
+    return {bestPhysDevice, bestQueueFamilies};
 }

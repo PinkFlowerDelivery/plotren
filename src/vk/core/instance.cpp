@@ -1,15 +1,12 @@
-module;
-
 #include <GLFW/glfw3.h>
 #include <vulkan/vulkan_core.h>
 
 #include <cstdint>
 #include <cstring>
-#include <print>
 #include <vector>
 
-export module core:instance;
-import vkUtils;
+#include "fmt/base.h"
+#include "vk/utils.h"
 
 constexpr std::array validationLayers = {"VK_LAYER_KHRONOS_validation"};
 
@@ -31,7 +28,7 @@ bool checkValidationLayersSupport() {
         }
 
         if (!layerFound) {
-            std::println("Validation layers are unsupported.");
+            fmt::println("Validation layers are unsupported.");
             return false;
         }
     }
@@ -39,7 +36,7 @@ bool checkValidationLayersSupport() {
     return true;
 }
 
-export VkInstance createInstance(bool isValidationLayersEnabled = false) {
+VkInstance createInstance(bool isValidationLayersEnabled = false) {
     VkApplicationInfo appInfo{};
     appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     appInfo.apiVersion = VK_API_VERSION_1_3;
@@ -58,14 +55,14 @@ export VkInstance createInstance(bool isValidationLayersEnabled = false) {
         .ppEnabledExtensionNames = ext};
 
     if (isValidationLayersEnabled && checkValidationLayersSupport()) {
-        std::println("Validation layers are enabled");
+        fmt::println("Validation layers are enabled");
         createInfo.enabledLayerCount = validationLayers.size();
         createInfo.ppEnabledLayerNames = validationLayers.data();
     }
 
     VkInstance instance{};
 
-    vkUtils::checkResult(vkCreateInstance(&createInfo, nullptr, &instance));
+    vk_utils::checkResult(vkCreateInstance(&createInfo, nullptr, &instance));
 
     return instance;
 }

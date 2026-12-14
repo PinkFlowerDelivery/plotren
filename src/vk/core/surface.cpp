@@ -1,5 +1,3 @@
-module;
-
 #define GLFW_INCLUDE_VULKAN
 
 #include <GLFW/glfw3.h>
@@ -7,9 +5,7 @@ module;
 
 #include <stdexcept>
 
-export module core:surface;
-
-import vkUtils;
+#include "vk/utils.h"
 
 VkSurfaceKHR createSurface(VkInstance instance, GLFWwindow* window) {
     if (!glfwVulkanSupported()) {
@@ -18,7 +14,7 @@ VkSurfaceKHR createSurface(VkInstance instance, GLFWwindow* window) {
 
     VkSurfaceKHR surface;
 
-    vkUtils::checkResult(
+    vk_utils::checkResult(
         glfwCreateWindowSurface(instance, window, nullptr, &surface));
 
     return surface;

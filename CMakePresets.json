@@ -2,14 +2,39 @@
   "version": 3,
   "configurePresets": [
     {
-      "name": "default",
-      "displayName": "Clang Config",
-      "binaryDir": "${sourceDir}/build",
+      "name": "linux-x64-base",
+      "hidden": true,
       "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
-        "CMAKE_CXX_COMPILER": "clang++",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       }
+    },
+    {
+        "name": "linux-x64-release",
+        "displayName": "Linux x64 Release",
+        "inherits": "linux-x64-base",
+        "cacheVariables": {
+            "CMAKE_BUILD_TYPE": "Release"
+        }
+    },
+    {
+      "name": "linux-x64-debug",
+      "displayName": "Linux x64 Debug",
+      "inherits": "linux-x64-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    }
+  ],
+    "buildPresets": [
+    {
+      "name": "linux-x64-release",
+      "configurePreset": "linux-x64-release"
+    },
+    {
+      "name": "linux-x64-debug",
+      "configurePreset": "linux-x64-debug"
     }
   ]
 }

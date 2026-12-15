@@ -37,6 +37,13 @@ set(source
     src/vk/core/surface.cpp
     src/vk/core/device.cpp
 
+    src/vk/present/swapchain.cpp 
+    src/vk/present/images.cpp 
+    src/vk/present/imageViews.cpp 
+
+    src/vk/renderer/pipeline.cpp 
+    src/vk/renderer/renderer.cpp
+
     src/vk/utils.cpp
 )
 add_executable(plotren ${source})

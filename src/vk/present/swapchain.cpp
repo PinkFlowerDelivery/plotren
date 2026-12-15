@@ -1,4 +1,4 @@
-module;
+#include "vk/present/swapchain.h"
 
 #include <GLFW/glfw3.h>
 #include <vulkan/vulkan_core.h>
@@ -7,16 +7,11 @@ module;
 #include <cstdint>
 #include <vector>
 
-export module present:swapchain;
+#include "swapchain.h"
+#include "vk/core/core.h"
+#include "vk/utils.h"
 
-import vkUtils;
-import core;
-
-export struct SwapchainContext {
-    VkSwapchainKHR swapchain;
-    VkFormat format;
-    VkExtent2D extent;
-};
+namespace vk {
 
 VkSurfaceFormatKHR chooseSurfaceFormat(
     const std::vector<VkSurfaceFormatKHR>& availableFormats,
@@ -55,22 +50,22 @@ VkExtent2D chooseExtent(GLFWwindow* window,
     return actualExtent;
 }
 
-export SwapchainContext createSwapchain(GLFWwindow* window,
-                                        vk::CoreContext& coreContext) {
+SwapchainContext createSwapchain(GLFWwindow* window,
+                                 vk::CoreContext& coreContext) {
     SwapchainContext context;
 
     uint32_t formatCount;
-    vkUtils::checkResult(vkGetPhysicalDeviceSurfaceFormatsKHR(
+    vk_utils::checkResult(vkGetPhysicalDeviceSurfaceFormatsKHR(
         coreContext.getPhysicalDevice(), coreContext.getSurface(), &formatCount,
         nullptr));
 
     std::vector<VkSurfaceFormatKHR> availableFormats(formatCount);
-    vkUtils::checkResult(vkGetPhysicalDeviceSurfaceFormatsKHR(
+    vk_utils::checkResult(vkGetPhysicalDeviceSurfaceFormatsKHR(
         coreContext.getPhysicalDevice(), coreContext.getSurface(), &formatCount,
         availableFormats.data()));
 
     VkSurfaceCapabilitiesKHR surfaceCapabilities;
-    vkUtils::checkResult(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
+    vk_utils::checkResult(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
         coreContext.getPhysicalDevice(), coreContext.getSurface(),
         &surfaceCapabilities));
 
@@ -78,15 +73,18 @@ export SwapchainContext createSwapchain(GLFWwindow* window,
         chooseSurfaceFormat(availableFormats, VK_FORMAT_R8G8B8A8_SRGB,
                             VK_COLORSPACE_SRGB_NONLINEAR_KHR);
 
-    context.extent = surfaceCapabilities.currentExtent;
+    context.extent = chooseExtent(window, surfaceCapabilities);
     context.format = surfaceFormat.format;
 
     std::vector<uint32_t> familyIndices;
     if (coreContext.getQueueFamiliesContext().isUnifiedQueue()) {
-        familyIndices.push_back(coreContext.getGraphicFamily().value());
+        familyIndices.push_back(
+            coreContext.getQueueFamiliesContext().graphicsFamily.value());
     } else {
-        familyIndices.push_back(coreContext.getGraphicFamily().value());
-        familyIndices.push_back(coreContext.getPresentFamily().value());
+        familyIndices.push_back(
+            coreContext.getQueueFamiliesContext().graphicsFamily.value());
+        familyIndices.push_back(
+            coreContext.getQueueFamiliesContext().presentFamily.value());
     }
 
     VkSwapchainCreateInfoKHR createInfo{
@@ -110,8 +108,9 @@ export SwapchainContext createSwapchain(GLFWwindow* window,
         .oldSwapchain = VK_NULL_HANDLE,
     };
 
-    vkUtils::checkResult(vkCreateSwapchainKHR(
+    vk_utils::checkResult(vkCreateSwapchainKHR(
         coreContext.getDevice(), &createInfo, nullptr, &context.swapchain));
 
     return context;
 };
+}  // namespace vk

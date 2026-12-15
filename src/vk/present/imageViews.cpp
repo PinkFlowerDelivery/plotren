@@ -1,12 +1,11 @@
-module;
 
 #include <vulkan/vulkan_core.h>
 
 #include <vector>
 
-export module present:imageViews;
+#include "vk/utils.h"
 
-import vkUtils;
+namespace vk {
 
 std::vector<VkImageView> createImageViews(VkDevice device,
                                           const std::vector<VkImage>& images,
@@ -27,9 +26,10 @@ std::vector<VkImageView> createImageViews(VkDevice device,
                            VK_COMPONENT_SWIZZLE_IDENTITY},
             .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
 
-        vkUtils::checkResult(
+        vk_utils::checkResult(
             vkCreateImageView(device, &createInfo, nullptr, &imageViews[i]));
     }
 
     return imageViews;
 }
+}  // namespace vk

@@ -4,9 +4,9 @@
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_core.h>
 
+#include <tuple>
 #include <utility>
 
-#include "fmt/base.h"
 #include "vk/core/device.h"
 #include "vk/core/instance.h"
 #include "vk/core/pdevice.h"
@@ -35,7 +35,7 @@ class CoreContext {
     CoreContext(GLFWwindow* window) {
         instance_ = createInstance(true);
         surface_ = createSurface(instance_, window);
-        auto [pDevice_, familiesContext_] =
+        std::tie(pDevice_, familiesContext_) =
             pickPhysicalDevice(instance_, surface_);
 
         device_ = createDevice(pDevice_, familiesContext_);

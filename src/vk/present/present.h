@@ -50,6 +50,10 @@ class Present {
         vkDestroySwapchainKHR(device_, swapchainContext_.swapchain, nullptr);
     }
 
+    [[nodiscard]] VkSwapchainKHR getSwapchain() {
+        return swapchainContext_.swapchain;
+    }
+
     [[nodiscard]] VkFormat getImageFormat() const {
         return swapchainContext_.format;
     }

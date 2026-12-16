@@ -2,6 +2,9 @@
 
 #include <vulkan/vulkan_core.h>
 
+#include <cstdint>
+
+#include "vk/renderer/barrierHelper.h"
 #include "vk/renderer/pipeline.h"
 #include "vk/utils.h"
 
@@ -10,6 +13,27 @@ struct Vertex {
 };
 
 namespace vk {
+
+void setDynamicViewportAndScissor(VkCommandBuffer cmd, VkExtent2D extent) {
+    const auto w = static_cast<float>(extent.width);
+    const auto h = static_cast<float>(extent.height);
+
+    VkViewport viewport{
+        .x = 0.0f,
+        .y = h,
+        .width = w,
+        .height = -h,
+        .minDepth = 0.0f,
+        .maxDepth = 1.0f,
+    };
+    VkRect2D scissor{
+        .offset = {.x = 0, .y = 0},
+        .extent = extent,
+    };
+
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &scissor);
+}
 
 Renderer::Renderer(vk::CoreContext& coreCtx, vk::Present& presentCtx) {
     VkPipelineLayoutCreateInfo layoutCreateInfo{
@@ -61,15 +85,43 @@ Renderer::Renderer(vk::CoreContext& coreCtx, vk::Present& presentCtx) {
 
     vk_utils::checkResult(vkAllocateCommandBuffers(
         coreCtx.getDevice(), &commandBufferAllocInfo, &commandBuffer_));
+
+    VkFenceCreateInfo fenceCI{};
+    fenceCI.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    fenceCI.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+    fenceCI.pNext = nullptr;
+
+    vkCreateFence(coreCtx.getDevice(), &fenceCI, nullptr, &firstFence);
+
+    VkSemaphoreCreateInfo semaCI{};
+    semaCI.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+    vkCreateSemaphore(coreCtx.getDevice(), &semaCI, nullptr, &availSemaphore);
+
+    for (size_t i = 0; i < presentCtx.getImages().size(); i++) {
+        VkSemaphore sema;
+
+        VkSemaphoreCreateInfo finSemaCI{};
+        finSemaCI.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+
+        vkCreateSemaphore(coreCtx.getDevice(), &finSemaCI, nullptr, &sema);
+        renderFinishedSemaphore.push_back(sema);
+    }
+
+    vkGetDeviceQueue(coreCtx.getDevice(),
+                     coreCtx.getQueueFamiliesContext().graphicsFamily.value(),
+                     0, &graphicQueue);
+
+    vkGetDeviceQueue(coreCtx.getDevice(),
+                     coreCtx.getQueueFamiliesContext().presentFamily.value(), 0,
+                     &presentQueue);
 }
 
-void Renderer::drawFrame(vk::CoreContext& coreCtx, vk::Present& presentCtx) {
-    uint32_t imageIndex = 1;
-
+void Renderer::recordCommandBuffer(VkCommandBuffer cmd, VkImage image,
+                                   VkImageView imageView, VkExtent2D extent) {
     VkRenderingAttachmentInfo colorAttachment{};
     colorAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
     colorAttachment.pNext = nullptr;
-    colorAttachment.imageView = presentCtx.getImageViews()[imageIndex];
+    colorAttachment.imageView = imageView;
     colorAttachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -79,7 +131,7 @@ void Renderer::drawFrame(vk::CoreContext& coreCtx, vk::Present& presentCtx) {
         .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
         .pNext = nullptr,
         .flags = 0,
-        .renderArea = {.offset = {0, 0}, .extent = presentCtx.getImageExtent()},
+        .renderArea = {.offset = {0, 0}, .extent = extent},
         .layerCount = 1,
         .viewMask = 0,
         .colorAttachmentCount = 1,
@@ -88,81 +140,84 @@ void Renderer::drawFrame(vk::CoreContext& coreCtx, vk::Present& presentCtx) {
         .pStencilAttachment = nullptr,
     };
 
-    VkImageMemoryBarrier2 colorBarrier{};
-    colorBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-    colorBarrier.srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-    colorBarrier.srcAccessMask = VK_ACCESS_2_NONE;
-    colorBarrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-    colorBarrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-    colorBarrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    colorBarrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    colorBarrier.image = presentCtx.getImages()[imageIndex];
-    colorBarrier.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                                     .baseMipLevel = 0,
-                                     .levelCount = 1,
-                                     .baseArrayLayer = 0,
-                                     .layerCount = 1};
-
-    VkImageMemoryBarrier2 presentBarrier{};
-    presentBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-    presentBarrier.srcStageMask =
-        VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-    presentBarrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-    presentBarrier.dstStageMask =
-        VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-    presentBarrier.dstAccessMask = VK_ACCESS_2_NONE;
-    presentBarrier.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    presentBarrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-    presentBarrier.image = presentCtx.getImages()[imageIndex];
-    presentBarrier.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                                       .baseMipLevel = 0,
-                                       .levelCount = 1,
-                                       .baseArrayLayer = 0,
-                                       .layerCount = 1};
-
-    VkDependencyInfo colorDepInfo{};
-    colorDepInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-    colorDepInfo.pImageMemoryBarriers = &colorBarrier;
-    colorDepInfo.imageMemoryBarrierCount = 1;
-
-    VkDependencyInfo presentDepInfo{};
-    presentDepInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-    presentDepInfo.pImageMemoryBarriers = &presentBarrier;
-    presentDepInfo.imageMemoryBarrierCount = 1;
-
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
-    vkResetCommandBuffer(commandBuffer_, 0);
+    vkResetCommandBuffer(cmd, 0);
+    vkBeginCommandBuffer(cmd, &beginInfo);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
 
-    vkBeginCommandBuffer(commandBuffer_, &beginInfo);
-    vkCmdBindPipeline(commandBuffer_, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                      pipeline_);
-    vkCmdPipelineBarrier2(commandBuffer_, &colorDepInfo);
+    barrier_helper::transitionImageLayout(
+        cmd, {
+                 .image = image,
+                 .srcStage = VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
+                 .srcAccess = VK_ACCESS_2_NONE,
+                 .dstStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                 .dstAccess = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                 .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+                 .newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+             });
 
-    vkCmdBeginRendering(commandBuffer_, &renderingInfo);
+    vkCmdBeginRendering(cmd, &renderingInfo);
 
-    VkViewport viewport{};
-    viewport.x = 0.0f;
-    viewport.y = static_cast<float>(presentCtx.getImageExtent().height);
-    ;
-    viewport.width = static_cast<float>(presentCtx.getImageExtent().width);
-    viewport.height = -static_cast<float>(presentCtx.getImageExtent().height);
-    viewport.minDepth = 0.0f;
-    viewport.maxDepth = 1.0f;
+    setDynamicViewportAndScissor(cmd, extent);
+    vkCmdDraw(cmd, 3, 1, 0, 0);
 
-    vkCmdSetViewport(commandBuffer_, 0, 1, &viewport);
+    vkCmdEndRendering(cmd);
 
-    VkRect2D scissor{};
-    scissor.offset = {.x = 0, .y = 0};
-    scissor.extent = presentCtx.getImageExtent();
-    vkCmdSetScissor(commandBuffer_, 0, 1, &scissor);
+    barrier_helper::transitionImageLayout(
+        cmd, {
+                 .image = image,
+                 .srcStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                 .srcAccess = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                 .dstStage = VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT,
+                 .dstAccess = VK_ACCESS_2_NONE,
+                 .oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                 .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+             });
 
-    vkCmdDraw(commandBuffer_, 3, 1, 0, 0);
+    vkEndCommandBuffer(cmd);
+}
 
-    vkCmdEndRendering(commandBuffer_);
+void Renderer::drawFrame(vk::CoreContext& coreCtx, vk::Present& presentCtx) {
+    vkWaitForFences(coreCtx.getDevice(), 1, &firstFence, VK_TRUE, UINT64_MAX);
+    vkResetFences(coreCtx.getDevice(), 1, &firstFence);
 
-    vkCmdPipelineBarrier2(commandBuffer_, &presentDepInfo);
-    vkEndCommandBuffer(commandBuffer_);
+    uint32_t imageIndex = 0;
+
+    vkAcquireNextImageKHR(coreCtx.getDevice(), presentCtx.getSwapchain(),
+                          UINT32_MAX, availSemaphore, VK_NULL_HANDLE,
+                          &imageIndex);
+
+    recordCommandBuffer(commandBuffer_, presentCtx.getImages()[imageIndex],
+                        presentCtx.getImageViews()[imageIndex],
+                        presentCtx.getImageExtent());
+
+    VkPipelineStageFlags waitStage =
+        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+
+    VkSubmitInfo sumbitInfo{};
+    sumbitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    sumbitInfo.commandBufferCount = 1;
+    sumbitInfo.waitSemaphoreCount = 1;
+    sumbitInfo.pWaitSemaphores = &availSemaphore;
+    sumbitInfo.signalSemaphoreCount = 1;
+    sumbitInfo.pSignalSemaphores = &renderFinishedSemaphore[imageIndex];
+    sumbitInfo.pCommandBuffers = &commandBuffer_;
+    sumbitInfo.pWaitDstStageMask = &waitStage;
+
+    vk_utils::checkResult(
+        vkQueueSubmit(graphicQueue, 1, &sumbitInfo, firstFence));
+
+    VkSwapchainKHR swapchain = presentCtx.getSwapchain();
+    VkPresentInfoKHR presentInfo{};
+    presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+    presentInfo.waitSemaphoreCount = 1;
+    presentInfo.pWaitSemaphores = &renderFinishedSemaphore[imageIndex];
+    presentInfo.swapchainCount = 1;
+    presentInfo.pSwapchains = &swapchain;
+    presentInfo.pImageIndices = &imageIndex;
+
+    vk_utils::checkResult(vkQueuePresentKHR(presentQueue, &presentInfo));
 };
 };  // namespace vk

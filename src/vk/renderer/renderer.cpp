@@ -7,10 +7,7 @@
 #include "vk/renderer/barrierHelper.h"
 #include "vk/renderer/pipeline.h"
 #include "vk/utils.h"
-
-struct Vertex {
-    float pos;
-};
+#include "vk/vertex.h"
 
 namespace vk {
 
@@ -58,7 +55,7 @@ Renderer::Renderer(vk::CoreContext& coreCtx, vk::Present& presentCtx) {
                     .addShader(VK_SHADER_STAGE_FRAGMENT_BIT,
                                vk_utils::loadSpirvBinary("shaders/frag.spv"))
                     .addVertexBinding(0, sizeof(Vertex))
-                    .addVertexAttribute(0, 0, VK_FORMAT_R32G32B32_SFLOAT,
+                    .addVertexAttribute(0, 0, VK_FORMAT_R32G32_SFLOAT,
                                         offsetof(Vertex, pos))
                     .setColorFormat(presentCtx.getImageFormat())
                     .setPipelineLayout(layout)

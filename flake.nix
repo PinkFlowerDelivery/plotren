@@ -21,7 +21,6 @@
             pkg-config
             vulkan-tools
             glslang
-            renderdoc
           ];
 
           buildInputs = with pkgs; [

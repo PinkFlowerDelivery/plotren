@@ -15,7 +15,9 @@ namespace vk {
 
 VkSurfaceFormatKHR chooseSurfaceFormat(
     const std::vector<VkSurfaceFormatKHR>& availableFormats,
-    VkFormat targetFormat, VkColorSpaceKHR targetColorSpace) {
+    VkFormat targetFormat,
+    VkColorSpaceKHR targetColorSpace
+) {
     for (const auto format : availableFormats) {
         if (format.format == targetFormat &&
             format.colorSpace == targetColorSpace) {
@@ -26,8 +28,9 @@ VkSurfaceFormatKHR chooseSurfaceFormat(
     return availableFormats[0];
 }
 
-VkExtent2D chooseExtent(GLFWwindow* window,
-                        VkSurfaceCapabilitiesKHR capabilities) {
+VkExtent2D chooseExtent(
+    GLFWwindow* window, VkSurfaceCapabilitiesKHR capabilities
+) {
     if (capabilities.currentExtent.width != UINT32_MAX) {
         return capabilities.currentExtent;
     }
@@ -36,42 +39,58 @@ VkExtent2D chooseExtent(GLFWwindow* window,
 
     glfwGetFramebufferSize(window, &width, &height);
 
-    VkExtent2D actualExtent = {static_cast<uint32_t>(width),
-                               static_cast<uint32_t>(height)};
+    VkExtent2D actualExtent = {
+        static_cast<uint32_t>(width), static_cast<uint32_t>(height)
+    };
 
-    actualExtent.width =
-        std::clamp(actualExtent.width, capabilities.minImageExtent.width,
-                   capabilities.maxImageExtent.width);
+    actualExtent.width = std::clamp(
+        actualExtent.width,
+        capabilities.minImageExtent.width,
+        capabilities.maxImageExtent.width
+    );
 
-    actualExtent.height =
-        std::clamp(actualExtent.height, capabilities.minImageExtent.height,
-                   capabilities.maxImageExtent.height);
+    actualExtent.height = std::clamp(
+        actualExtent.height,
+        capabilities.minImageExtent.height,
+        capabilities.maxImageExtent.height
+    );
 
     return actualExtent;
 }
 
-SwapchainContext createSwapchain(GLFWwindow* window,
-                                 vk::CoreContext& coreContext) {
+SwapchainContext createSwapchain(
+    GLFWwindow* window, vk::CoreContext& coreContext
+) {
     SwapchainContext context;
 
     uint32_t formatCount;
     vk_utils::checkResult(vkGetPhysicalDeviceSurfaceFormatsKHR(
-        coreContext.getPhysicalDevice(), coreContext.getSurface(), &formatCount,
-        nullptr));
+        coreContext.getPhysicalDevice(),
+        coreContext.getSurface(),
+        &formatCount,
+        nullptr
+    ));
 
     std::vector<VkSurfaceFormatKHR> availableFormats(formatCount);
     vk_utils::checkResult(vkGetPhysicalDeviceSurfaceFormatsKHR(
-        coreContext.getPhysicalDevice(), coreContext.getSurface(), &formatCount,
-        availableFormats.data()));
+        coreContext.getPhysicalDevice(),
+        coreContext.getSurface(),
+        &formatCount,
+        availableFormats.data()
+    ));
 
     VkSurfaceCapabilitiesKHR surfaceCapabilities;
     vk_utils::checkResult(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
-        coreContext.getPhysicalDevice(), coreContext.getSurface(),
-        &surfaceCapabilities));
+        coreContext.getPhysicalDevice(),
+        coreContext.getSurface(),
+        &surfaceCapabilities
+    ));
 
-    VkSurfaceFormatKHR surfaceFormat =
-        chooseSurfaceFormat(availableFormats, VK_FORMAT_R8G8B8A8_SRGB,
-                            VK_COLORSPACE_SRGB_NONLINEAR_KHR);
+    VkSurfaceFormatKHR surfaceFormat = chooseSurfaceFormat(
+        availableFormats,
+        VK_FORMAT_R8G8B8A8_SRGB,
+        VK_COLORSPACE_SRGB_NONLINEAR_KHR
+    );
 
     context.extent = chooseExtent(window, surfaceCapabilities);
     context.format = surfaceFormat.format;
@@ -79,12 +98,15 @@ SwapchainContext createSwapchain(GLFWwindow* window,
     std::vector<uint32_t> familyIndices;
     if (coreContext.getQueueFamiliesContext().isUnifiedQueue()) {
         familyIndices.push_back(
-            coreContext.getQueueFamiliesContext().graphicsFamily.value());
+            coreContext.getQueueFamiliesContext().graphicsFamily.value()
+        );
     } else {
         familyIndices.push_back(
-            coreContext.getQueueFamiliesContext().graphicsFamily.value());
+            coreContext.getQueueFamiliesContext().graphicsFamily.value()
+        );
         familyIndices.push_back(
-            coreContext.getQueueFamiliesContext().presentFamily.value());
+            coreContext.getQueueFamiliesContext().presentFamily.value()
+        );
     }
 
     VkSwapchainCreateInfoKHR createInfo{
@@ -109,7 +131,8 @@ SwapchainContext createSwapchain(GLFWwindow* window,
     };
 
     vk_utils::checkResult(vkCreateSwapchainKHR(
-        coreContext.getDevice(), &createInfo, nullptr, &context.swapchain));
+        coreContext.getDevice(), &createInfo, nullptr, &context.swapchain
+    ));
 
     return context;
 };

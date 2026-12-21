@@ -6,9 +6,8 @@
 #include <vector>
 
 #include "vk/core/core.h"
-#include "vk/present/imageViews.h"
-#include "vk/present/images.h"
 #include "vk/present/swapchain.h"
+#include "vk/present/swapchain_images.h"
 
 namespace vk {
 
@@ -32,19 +31,18 @@ class Present {
     }
 
     Present(GLFWwindow* window, vk::CoreContext& coreCtx) {
+        device_ = coreCtx.getDevice();
         swapchainContext_ = createSwapchain(window, coreCtx);
-        images_ = getSwapchainImages(coreCtx.getDevice(),
-                                     swapchainContext_.swapchain);
-        imageViews_ = createImageViews(coreCtx.getDevice(), images_,
-                                       swapchainContext_.format);
+        images_ = getSwapchainImages(
+            coreCtx.getDevice(), swapchainContext_.swapchain
+        );
+        imageViews_ = createImageViews(
+            coreCtx.getDevice(), images_, swapchainContext_.format
+        );
     }
     ~Present() {
         for (const auto& imageView : imageViews_) {
             vkDestroyImageView(device_, imageView, nullptr);
-        }
-
-        for (const auto& image : images_) {
-            vkDestroyImage(device_, image, nullptr);
         }
 
         vkDestroySwapchainKHR(device_, swapchainContext_.swapchain, nullptr);

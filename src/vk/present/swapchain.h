@@ -11,7 +11,8 @@ struct SwapchainContext {
     VkExtent2D extent;
 };
 
-SwapchainContext createSwapchain(GLFWwindow* window,
-                                 vk::CoreContext& coreContext);
+SwapchainContext createSwapchain(
+    GLFWwindow* window, vk::CoreContext& coreContext
+);
 
 }  // namespace vk

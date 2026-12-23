@@ -34,8 +34,9 @@ bool isDeviceSuitable(VkPhysicalDevice pDevice) {
     vkEnumerateDeviceExtensionProperties(pDevice, nullptr, &extCount, nullptr);
 
     std::vector<VkExtensionProperties> extProps(extCount);
-    vkEnumerateDeviceExtensionProperties(pDevice, nullptr, &extCount,
-                                         extProps.data());
+    vkEnumerateDeviceExtensionProperties(
+        pDevice, nullptr, &extCount, extProps.data()
+    );
 
     bool isDynamicRenderingSupport = false;
     for (const auto& extProp : extProps) {
@@ -53,16 +54,18 @@ bool isDeviceSuitable(VkPhysicalDevice pDevice) {
     return true;
 }
 
-QueueFamiliesContext findQueueFamilies(VkPhysicalDevice pDevice,
-                                       VkSurfaceKHR surface) {
+QueueFamiliesContext findQueueFamilies(
+    VkPhysicalDevice pDevice, VkSurfaceKHR surface
+) {
     QueueFamiliesContext context;
 
     uint32_t familiesCount;
     vkGetPhysicalDeviceQueueFamilyProperties(pDevice, &familiesCount, nullptr);
 
     std::vector<VkQueueFamilyProperties> familiesProps(familiesCount);
-    vkGetPhysicalDeviceQueueFamilyProperties(pDevice, &familiesCount,
-                                             familiesProps.data());
+    vkGetPhysicalDeviceQueueFamilyProperties(
+        pDevice, &familiesCount, familiesProps.data()
+    );
 
     for (size_t i = 0; i < familiesProps.size(); i++) {
         if (familiesProps[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) {
@@ -70,8 +73,9 @@ QueueFamiliesContext findQueueFamilies(VkPhysicalDevice pDevice,
         }
 
         VkBool32 presentSupport = VK_FALSE;
-        vkGetPhysicalDeviceSurfaceSupportKHR(pDevice, i, surface,
-                                             &presentSupport);
+        vkGetPhysicalDeviceSurfaceSupportKHR(
+            pDevice, i, surface, &presentSupport
+        );
 
         if (presentSupport) {
             context.presentFamily = i;
@@ -86,7 +90,8 @@ QueueFamiliesContext findQueueFamilies(VkPhysicalDevice pDevice,
 }
 
 std::pair<VkPhysicalDevice, QueueFamiliesContext> pickPhysicalDevice(
-    VkInstance instance, VkSurfaceKHR surface) {
+    VkInstance instance, VkSurfaceKHR surface
+) {
     uint32_t pDeviceCount;
     vkEnumeratePhysicalDevices(instance, &pDeviceCount, nullptr);
 
@@ -116,7 +121,8 @@ std::pair<VkPhysicalDevice, QueueFamiliesContext> pickPhysicalDevice(
         "Queue families: \n  Graphic: {}\n  Present: {}\n  Is unified: {}",
         bestQueueFamilies.graphicsFamily.has_value(),
         bestQueueFamilies.presentFamily.has_value(),
-        bestQueueFamilies.isUnifiedQueue());
+        bestQueueFamilies.isUnifiedQueue()
+    );
 
     VkPhysicalDeviceProperties deviceProperties;
     vkGetPhysicalDeviceProperties(bestPhysDevice, &deviceProperties);

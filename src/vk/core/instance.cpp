@@ -52,7 +52,8 @@ VkInstance createInstance(bool isValidationLayersEnabled = false) {
         .enabledLayerCount = 0,
         .ppEnabledLayerNames = nullptr,
         .enabledExtensionCount = extCount,
-        .ppEnabledExtensionNames = ext};
+        .ppEnabledExtensionNames = ext
+    };
 
     if (isValidationLayersEnabled && checkValidationLayersSupport()) {
         fmt::println("Validation layers are enabled");

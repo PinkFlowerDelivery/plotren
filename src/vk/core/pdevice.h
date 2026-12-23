@@ -21,4 +21,5 @@ struct QueueFamiliesContext {
 };
 
 std::pair<VkPhysicalDevice, QueueFamiliesContext> pickPhysicalDevice(
-    VkInstance instance, VkSurfaceKHR surface);
+    VkInstance instance, VkSurfaceKHR surface
+);

@@ -24,7 +24,8 @@ std::vector<uint32_t> loadSpirvBinary(std::string path) {
 
     if (size % sizeof(uint32_t) != 0) {
         throw std::range_error(
-            std::format("Invalid SPIR-V binary size: {}", size));
+            std::format("Invalid SPIR-V binary size: {}", size)
+        );
     }
 
     std::vector<uint32_t> code(size / sizeof(uint32_t));
@@ -35,19 +36,22 @@ std::vector<uint32_t> loadSpirvBinary(std::string path) {
     return code;
 }
 
-VkShaderModule createShaderModule(VkDevice device,
-                                  const std::vector<uint32_t>& code) {
+VkShaderModule createShaderModule(
+    VkDevice device, const std::vector<uint32_t>& code
+) {
     VkShaderModuleCreateInfo createInfo{
         .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
         .pNext = nullptr,
         .flags = 0,
         .codeSize = code.size() * sizeof(uint32_t),
-        .pCode = code.data()};
+        .pCode = code.data()
+    };
 
     VkShaderModule shaderModule;
 
     checkResult(
-        vkCreateShaderModule(device, &createInfo, nullptr, &shaderModule));
+        vkCreateShaderModule(device, &createInfo, nullptr, &shaderModule)
+    );
 
     return shaderModule;
 }

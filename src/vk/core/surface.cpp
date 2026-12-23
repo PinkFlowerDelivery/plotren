@@ -15,7 +15,8 @@ VkSurfaceKHR createSurface(VkInstance instance, GLFWwindow* window) {
     VkSurfaceKHR surface;
 
     vk_utils::checkResult(
-        glfwCreateWindowSurface(instance, window, nullptr, &surface));
+        glfwCreateWindowSurface(instance, window, nullptr, &surface)
+    );
 
     return surface;
 }

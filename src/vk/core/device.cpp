@@ -7,8 +7,9 @@
 #include "vk/core/pdevice.h"
 #include "vk/utils.h"
 
-VkDevice createDevice(VkPhysicalDevice physDevice,
-                      QueueFamiliesContext familiesContext) {
+VkDevice createDevice(
+    VkPhysicalDevice physDevice, QueueFamiliesContext familiesContext
+) {
     std::vector<const char*> deviceExt = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 
     VkPhysicalDeviceVulkan13Features vk13Features{};
@@ -34,7 +35,8 @@ VkDevice createDevice(VkPhysicalDevice physDevice,
             .flags = 0,
             .queueFamilyIndex = family,
             .queueCount = 1,
-            .pQueuePriorities = &pripority};
+            .pQueuePriorities = &pripority
+        };
 
         queueCreateInfos.push_back(createInfo);
     }
@@ -51,7 +53,8 @@ VkDevice createDevice(VkPhysicalDevice physDevice,
     VkDevice device;
 
     vk_utils::checkResult(
-        vkCreateDevice(physDevice, &createInfo, nullptr, &device));
+        vkCreateDevice(physDevice, &createInfo, nullptr, &device)
+    );
 
     return device;
 }

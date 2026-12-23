@@ -4,5 +4,6 @@
 
 #include "vk/core/pdevice.h"
 
-VkDevice createDevice(VkPhysicalDevice physDevice,
-                      QueueFamiliesContext familiesContext);
+VkDevice createDevice(
+    VkPhysicalDevice physDevice, QueueFamiliesContext familiesContext
+);

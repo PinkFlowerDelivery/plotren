@@ -9,8 +9,9 @@
 #include "vk/utils.h"
 
 namespace vk {
-PipelineBuilder& PipelineBuilder::addShader(VkShaderStageFlagBits stage,
-                                            const std::vector<uint32_t>& code) {
+PipelineBuilder& PipelineBuilder::addShader(
+    VkShaderStageFlagBits stage, const std::vector<uint32_t>& code
+) {
     VkShaderModule module = vk_utils::createShaderModule(device_, code);
 
     shaderModules.push_back(module);
@@ -31,16 +32,16 @@ PipelineBuilder& PipelineBuilder::addShader(VkShaderStageFlagBits stage,
 }
 
 PipelineBuilder& PipelineBuilder::addVertexBinding(
-    uint32_t binding, uint32_t stride, VkVertexInputRate inputRate) {
+    uint32_t binding, uint32_t stride, VkVertexInputRate inputRate
+) {
     vertexBindingDescriptions.push_back({binding, stride, inputRate});
 
     return *this;
 }
 
-PipelineBuilder& PipelineBuilder::addVertexAttribute(uint32_t location,
-                                                     uint32_t binding,
-                                                     VkFormat format,
-                                                     uint32_t offset) {
+PipelineBuilder& PipelineBuilder::addVertexAttribute(
+    uint32_t location, uint32_t binding, VkFormat format, uint32_t offset
+) {
     vertexAttributeDescriptions.push_back({location, binding, format, offset});
 
     return *this;
@@ -76,7 +77,8 @@ PipelineBuilder& PipelineBuilder::useDefaultConfiguration() {
         .pNext = nullptr,
         .flags = 0,
         .topology = VK_PRIMITIVE_TOPOLOGY_POINT_LIST,
-        .primitiveRestartEnable = VK_FALSE};
+        .primitiveRestartEnable = VK_FALSE
+    };
 
     dynamicStateInfo = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
@@ -93,7 +95,8 @@ PipelineBuilder& PipelineBuilder::useDefaultConfiguration() {
         .viewportCount = 1,
         .pViewports = nullptr,
         .scissorCount = 1,
-        .pScissors = nullptr};
+        .pScissors = nullptr
+    };
 
     rasterizationInfo = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
@@ -108,7 +111,8 @@ PipelineBuilder& PipelineBuilder::useDefaultConfiguration() {
         .depthBiasConstantFactor = 0.0f,
         .depthBiasClamp = 0.0f,
         .depthBiasSlopeFactor = 0.0f,
-        .lineWidth = 1.0f};
+        .lineWidth = 1.0f
+    };
 
     multisampleInfo = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
@@ -173,7 +177,8 @@ VkPipeline PipelineBuilder::build() {
     VkPipeline pipeline;
 
     vk_utils::checkResult(vkCreateGraphicsPipelines(
-        device_, VK_NULL_HANDLE, 1, &createInfo, nullptr, &pipeline));
+        device_, VK_NULL_HANDLE, 1, &createInfo, nullptr, &pipeline
+    ));
 
     return pipeline;
 };

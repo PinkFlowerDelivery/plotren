@@ -32,19 +32,29 @@ class PipelineBuilder {
     VkPipelineRenderingCreateInfo renderingInfo{};
     VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
 
-    std::vector<VkDynamicState> dynamicStates = {VK_DYNAMIC_STATE_VIEWPORT,
-                                                 VK_DYNAMIC_STATE_SCISSOR};
+    std::vector<VkDynamicState> dynamicStates = {
+        VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR
+    };
 
     PipelineBuilder(VkDevice device) : device_(device) {}
+    ~PipelineBuilder() {
+        for (auto& module : shaderModules) {
+            vkDestroyShaderModule(device_, module, nullptr);
+        }
+    };
 
-    PipelineBuilder& addShader(VkShaderStageFlagBits stage,
-                               const std::vector<uint32_t>& code);
+    PipelineBuilder& addShader(
+        VkShaderStageFlagBits stage, const std::vector<uint32_t>& code
+    );
     PipelineBuilder& addVertexBinding(
-        uint32_t binding, uint32_t stride,
-        VkVertexInputRate inputRate = VK_VERTEX_INPUT_RATE_VERTEX);
+        uint32_t binding,
+        uint32_t stride,
+        VkVertexInputRate inputRate = VK_VERTEX_INPUT_RATE_VERTEX
+    );
 
-    PipelineBuilder& addVertexAttribute(uint32_t location, uint32_t binding,
-                                        VkFormat format, uint32_t offset);
+    PipelineBuilder& addVertexAttribute(
+        uint32_t location, uint32_t binding, VkFormat format, uint32_t offset
+    );
 
     PipelineBuilder& setColorFormat(VkFormat format);
     PipelineBuilder& setPipelineLayout(VkPipelineLayout layout);

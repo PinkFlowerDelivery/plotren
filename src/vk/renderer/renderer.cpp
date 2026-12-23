@@ -4,7 +4,10 @@
 
 #include <cstdint>
 
-#include "vk/renderer/barrierHelper.h"
+#include "fmt/base.h"
+#include "vk/buffer.h"
+#include "vk/renderer/barrier_helper.h"
+#include "vk/renderer/command_buffer_manager.h"
 #include "vk/renderer/pipeline.h"
 #include "vk/utils.h"
 #include "vk/vertex.h"
@@ -32,7 +35,55 @@ void setDynamicViewportAndScissor(VkCommandBuffer cmd, VkExtent2D extent) {
     vkCmdSetScissor(cmd, 0, 1, &scissor);
 }
 
-Renderer::Renderer(vk::CoreContext& coreCtx, vk::Present& presentCtx) {
+Renderer::~Renderer() {
+    vkDeviceWaitIdle(device_);
+
+    vkDestroyPipelineLayout(device_, pipelineLayout_, nullptr);
+    vkDestroyPipeline(device_, pipeline_, nullptr);
+
+    vkDestroyCommandPool(device_, commandPool_, nullptr);
+
+    for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+        vkDestroyFence(device_, inFlightFence_[i], nullptr);
+        vkDestroySemaphore(device_, imageAvailableSemaphore_[i], nullptr);
+    }
+
+    for (const auto& semaphore : renderFinishedSemaphore_) {
+        vkDestroySemaphore(device_, semaphore, nullptr);
+    };
+}
+
+void Renderer::createSyncObjects(VkDevice device, uint32_t imagesSize) {
+    inFlightFence_.resize(MAX_FRAMES_IN_FLIGHT);
+    imageAvailableSemaphore_.resize(MAX_FRAMES_IN_FLIGHT);
+    renderFinishedSemaphore_.resize(imagesSize);
+
+    VkFenceCreateInfo fenceCreateInfo{};
+    fenceCreateInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    fenceCreateInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+
+    VkSemaphoreCreateInfo semaphoreCreateInfo{};
+    semaphoreCreateInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+
+    for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
+        vk_utils::checkResult(
+            vkCreateFence(device, &fenceCreateInfo, nullptr, &inFlightFence_[i])
+        );
+
+        vk_utils::checkResult(vkCreateSemaphore(
+            device, &semaphoreCreateInfo, nullptr, &imageAvailableSemaphore_[i]
+        ));
+    }
+
+    for (uint32_t i = 0; i < imagesSize; i++) {
+        vk_utils::checkResult(vkCreateSemaphore(
+            device, &semaphoreCreateInfo, nullptr, &renderFinishedSemaphore_[i]
+        ));
+    }
+}
+
+Renderer::Renderer(vk::CoreContext& coreCtx, vk::Present& presentCtx)
+    : device_(coreCtx.getDevice()), cmdBufferManager_(coreCtx.getDevice()) {
     VkPipelineLayoutCreateInfo layoutCreateInfo{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
         .pNext = nullptr,
@@ -43,78 +94,59 @@ Renderer::Renderer(vk::CoreContext& coreCtx, vk::Present& presentCtx) {
         .pPushConstantRanges = nullptr,
     };
 
-    VkPipelineLayout layout;
     vk_utils::checkResult(vkCreatePipelineLayout(
-        coreCtx.getDevice(), &layoutCreateInfo, nullptr, &layout));
+        coreCtx.getDevice(), &layoutCreateInfo, nullptr, &pipelineLayout_
+    ));
 
     PipelineBuilder pipelineBuilder(coreCtx.getDevice());
 
     pipeline_ = pipelineBuilder
-                    .addShader(VK_SHADER_STAGE_VERTEX_BIT,
-                               vk_utils::loadSpirvBinary("shaders/vert.spv"))
-                    .addShader(VK_SHADER_STAGE_FRAGMENT_BIT,
-                               vk_utils::loadSpirvBinary("shaders/frag.spv"))
+                    .addShader(
+                        VK_SHADER_STAGE_VERTEX_BIT,
+                        vk_utils::loadSpirvBinary("shaders/vert.spv")
+                    )
+                    .addShader(
+                        VK_SHADER_STAGE_FRAGMENT_BIT,
+                        vk_utils::loadSpirvBinary("shaders/frag.spv")
+                    )
                     .addVertexBinding(0, sizeof(Vertex))
-                    .addVertexAttribute(0, 0, VK_FORMAT_R32G32_SFLOAT,
-                                        offsetof(Vertex, pos))
+                    .addVertexAttribute(
+                        0, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(Vertex, pos)
+                    )
                     .setColorFormat(presentCtx.getImageFormat())
-                    .setPipelineLayout(layout)
+                    .setPipelineLayout(pipelineLayout_)
                     .useDefaultConfiguration()
                     .build();
 
-    VkCommandPoolCreateInfo poolCreateInfo{
-        .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
-        .pNext = nullptr,
-        .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
-        .queueFamilyIndex =
-            coreCtx.getQueueFamiliesContext().presentFamily.value()};
+    cmdBufferManager_.allocateCommandPool(
+        coreCtx, coreCtx.getQueueFamiliesContext().graphicsFamily.value()
+    );
+    cmdBufferManager_.allocateCommandBuffers(coreCtx, MAX_FRAMES_IN_FLIGHT);
 
-    vk_utils::checkResult(vkCreateCommandPool(
-        coreCtx.getDevice(), &poolCreateInfo, nullptr, &commandPool_));
+    vkGetDeviceQueue(
+        coreCtx.getDevice(),
+        coreCtx.getQueueFamiliesContext().graphicsFamily.value(),
+        0,
+        &graphicQueue_
+    );
 
-    VkCommandBufferAllocateInfo commandBufferAllocInfo{
-        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
-        .pNext = nullptr,
-        .commandPool = commandPool_,
-        .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-        .commandBufferCount = 1,
-    };
+    vkGetDeviceQueue(
+        coreCtx.getDevice(),
+        coreCtx.getQueueFamiliesContext().presentFamily.value(),
+        0,
+        &presentQueue_
+    );
 
-    vk_utils::checkResult(vkAllocateCommandBuffers(
-        coreCtx.getDevice(), &commandBufferAllocInfo, &commandBuffer_));
-
-    VkFenceCreateInfo fenceCI{};
-    fenceCI.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-    fenceCI.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-    fenceCI.pNext = nullptr;
-
-    vkCreateFence(coreCtx.getDevice(), &fenceCI, nullptr, &firstFence);
-
-    VkSemaphoreCreateInfo semaCI{};
-    semaCI.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-    vkCreateSemaphore(coreCtx.getDevice(), &semaCI, nullptr, &availSemaphore);
-
-    for (size_t i = 0; i < presentCtx.getImages().size(); i++) {
-        VkSemaphore sema;
-
-        VkSemaphoreCreateInfo finSemaCI{};
-        finSemaCI.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-
-        vkCreateSemaphore(coreCtx.getDevice(), &finSemaCI, nullptr, &sema);
-        renderFinishedSemaphore.push_back(sema);
-    }
-
-    vkGetDeviceQueue(coreCtx.getDevice(),
-                     coreCtx.getQueueFamiliesContext().graphicsFamily.value(),
-                     0, &graphicQueue);
-
-    vkGetDeviceQueue(coreCtx.getDevice(),
-                     coreCtx.getQueueFamiliesContext().presentFamily.value(), 0,
-                     &presentQueue);
+    createSyncObjects(coreCtx.getDevice(), presentCtx.getImages().size());
 }
 
-void Renderer::recordCommandBuffer(VkCommandBuffer cmd, VkImage image,
-                                   VkImageView imageView, VkExtent2D extent) {
+void Renderer::recordCommandBuffer(
+    VkCommandBuffer cmd,
+    VkImage image,
+    VkImageView imageView,
+    VkExtent2D extent,
+    const Buffer& buffer
+) {
     VkRenderingAttachmentInfo colorAttachment{};
     colorAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
     colorAttachment.pNext = nullptr;
@@ -144,51 +176,78 @@ void Renderer::recordCommandBuffer(VkCommandBuffer cmd, VkImage image,
     vkBeginCommandBuffer(cmd, &beginInfo);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
 
+    VkDeviceSize offset = {0};
+    VkBuffer vertexBuffer = buffer.getBuffer();
+    vkCmdBindVertexBuffers(cmd, 0, 1, &vertexBuffer, &offset);
+
     barrier_helper::transitionImageLayout(
-        cmd, {
-                 .image = image,
-                 .srcStage = VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
-                 .srcAccess = VK_ACCESS_2_NONE,
-                 .dstStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                 .dstAccess = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-                 .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-                 .newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-             });
+        cmd,
+        image,
+        VK_IMAGE_LAYOUT_UNDEFINED,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT,
+        VK_ACCESS_2_NONE,
+        VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+        VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT
+    );
 
     vkCmdBeginRendering(cmd, &renderingInfo);
 
     setDynamicViewportAndScissor(cmd, extent);
-    vkCmdDraw(cmd, 3, 1, 0, 0);
+    vkCmdDraw(cmd, buffer.getElementCount(), 1, 0, 0);
 
     vkCmdEndRendering(cmd);
 
     barrier_helper::transitionImageLayout(
-        cmd, {
-                 .image = image,
-                 .srcStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                 .srcAccess = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-                 .dstStage = VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT,
-                 .dstAccess = VK_ACCESS_2_NONE,
-                 .oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                 .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-             });
+        cmd,
+        image,
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+        VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+        VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+        VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT,
+        VK_ACCESS_2_NONE
+    );
 
     vkEndCommandBuffer(cmd);
 }
 
-void Renderer::drawFrame(vk::CoreContext& coreCtx, vk::Present& presentCtx) {
-    vkWaitForFences(coreCtx.getDevice(), 1, &firstFence, VK_TRUE, UINT64_MAX);
-    vkResetFences(coreCtx.getDevice(), 1, &firstFence);
+void Renderer::drawFrame(
+    vk::CoreContext& coreCtx,
+    vk::Present& presentCtx,
+    const Buffer& buffer,
+    VkExtent2D imageExtent
+) {
+    vk_utils::checkResult(vkWaitForFences(
+        coreCtx.getDevice(),
+        1,
+        &inFlightFence_[currentFrame_],
+        VK_TRUE,
+        UINT32_MAX
+    ));
+    vkResetFences(coreCtx.getDevice(), 1, &inFlightFence_[currentFrame_]);
 
     uint32_t imageIndex = 0;
 
-    vkAcquireNextImageKHR(coreCtx.getDevice(), presentCtx.getSwapchain(),
-                          UINT32_MAX, availSemaphore, VK_NULL_HANDLE,
-                          &imageIndex);
+    VkCommandBuffer currentCommandBuffer =
+        cmdBufferManager_.getBuffer(currentFrame_);
 
-    recordCommandBuffer(commandBuffer_, presentCtx.getImages()[imageIndex],
-                        presentCtx.getImageViews()[imageIndex],
-                        presentCtx.getImageExtent());
+    VkResult acquireNextImageResult = vkAcquireNextImageKHR(
+        coreCtx.getDevice(),
+        presentCtx.getSwapchain(),
+        UINT32_MAX,
+        imageAvailableSemaphore_[currentFrame_],
+        VK_NULL_HANDLE,
+        &imageIndex
+    );
+
+    recordCommandBuffer(
+        currentCommandBuffer,
+        presentCtx.getImages()[imageIndex],
+        presentCtx.getImageViews()[imageIndex],
+        presentCtx.getImageExtent(),
+        std::move(buffer)
+    );
 
     VkPipelineStageFlags waitStage =
         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -197,24 +256,33 @@ void Renderer::drawFrame(vk::CoreContext& coreCtx, vk::Present& presentCtx) {
     sumbitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     sumbitInfo.commandBufferCount = 1;
     sumbitInfo.waitSemaphoreCount = 1;
-    sumbitInfo.pWaitSemaphores = &availSemaphore;
+    sumbitInfo.pWaitSemaphores = &imageAvailableSemaphore_[currentFrame_];
     sumbitInfo.signalSemaphoreCount = 1;
-    sumbitInfo.pSignalSemaphores = &renderFinishedSemaphore[imageIndex];
-    sumbitInfo.pCommandBuffers = &commandBuffer_;
+    sumbitInfo.pSignalSemaphores = &renderFinishedSemaphore_[imageIndex];
+    sumbitInfo.pCommandBuffers = &currentCommandBuffer;
     sumbitInfo.pWaitDstStageMask = &waitStage;
 
-    vk_utils::checkResult(
-        vkQueueSubmit(graphicQueue, 1, &sumbitInfo, firstFence));
+    vk_utils::checkResult(vkQueueSubmit(
+        graphicQueue_, 1, &sumbitInfo, inFlightFence_[currentFrame_]
+    ));
 
     VkSwapchainKHR swapchain = presentCtx.getSwapchain();
     VkPresentInfoKHR presentInfo{};
     presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
     presentInfo.waitSemaphoreCount = 1;
-    presentInfo.pWaitSemaphores = &renderFinishedSemaphore[imageIndex];
+    presentInfo.pWaitSemaphores = &renderFinishedSemaphore_[imageIndex];
     presentInfo.swapchainCount = 1;
     presentInfo.pSwapchains = &swapchain;
     presentInfo.pImageIndices = &imageIndex;
 
-    vk_utils::checkResult(vkQueuePresentKHR(presentQueue, &presentInfo));
+    vk_utils::checkResult(vkQueuePresentKHR(presentQueue_, &presentInfo));
+
+    if (acquireNextImageResult == VK_ERROR_OUT_OF_DATE_KHR ||
+        acquireNextImageResult == VK_SUBOPTIMAL_KHR) {
+        presentCtx.recreateSwapchain(imageExtent, coreCtx);
+        return;
+    }
+
+    currentFrame_ = (currentFrame_ + 1) % MAX_FRAMES_IN_FLIGHT;
 };
 };  // namespace vk

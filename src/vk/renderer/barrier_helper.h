@@ -4,37 +4,35 @@
 
 namespace vk::barrier_helper {
 
-struct ImageTransition {
-    VkImage image;
-    VkPipelineStageFlags2 srcStage;
-    VkAccessFlags2 srcAccess;
-    VkPipelineStageFlags2 dstStage;
-    VkAccessFlags2 dstAccess;
-    VkImageLayout oldLayout;
-    VkImageLayout newLayout;
-};
-
-void transitionImageLayout(VkCommandBuffer cmd, const ImageTransition& t) {
+void transitionImageLayout(
+    VkCommandBuffer cmd,
+    VkImage image,
+    VkImageLayout oldLayout,
+    VkImageLayout newLayout,
+    VkPipelineStageFlags2 srcStage,
+    VkAccessFlags2 srcAccess,
+    VkPipelineStageFlags2 dstStage,
+    VkAccessFlags2 dstAccess
+) {
     VkImageMemoryBarrier2 barrier{
         .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
         .pNext = nullptr,
-        .srcStageMask = t.srcStage,
-        .srcAccessMask = t.srcAccess,
-        .dstStageMask = t.dstStage,
-        .dstAccessMask = t.dstAccess,
-        .oldLayout = t.oldLayout,
-        .newLayout = t.newLayout,
+        .srcStageMask = srcStage,
+        .srcAccessMask = srcAccess,
+        .dstStageMask = dstStage,
+        .dstAccessMask = dstAccess,
+        .oldLayout = oldLayout,
+        .newLayout = newLayout,
         .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
         .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-        .image = t.image,
-        .subresourceRange =
-            {
-                .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                .baseMipLevel = 0,
-                .levelCount = 1,
-                .baseArrayLayer = 0,
-                .layerCount = 1,
-            },
+        .image = image,
+        .subresourceRange = {
+            .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .baseMipLevel = 0,
+            .levelCount = 1,
+            .baseArrayLayer = 0,
+            .layerCount = 1,
+        },
     };
 
     VkDependencyInfo depInfo{

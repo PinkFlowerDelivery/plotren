@@ -37,12 +37,15 @@ set(source
     src/vk/core/surface.cpp
     src/vk/core/device.cpp
 
+    src/vk/present/present.cpp
     src/vk/present/swapchain.cpp 
-    src/vk/present/images.cpp 
-    src/vk/present/imageViews.cpp 
+    src/vk/present/swapchain_images.cpp
 
     src/vk/renderer/pipeline.cpp 
     src/vk/renderer/renderer.cpp
+    src/vk/renderer/command_buffer_manager.cpp
+
+    src/vk/buffer.cpp
 
     src/vk/utils.cpp
 )

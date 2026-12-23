@@ -7,7 +7,6 @@
 
 #include "vk/core/core.h"
 #include "vk/present/swapchain.h"
-#include "vk/present/swapchain_images.h"
 
 namespace vk {
 
@@ -19,34 +18,19 @@ class Present {
     std::vector<VkImage> images_;
     std::vector<VkImageView> imageViews_;
 
+    void cleanup();
+
    public:
+    Present(VkExtent2D imageExtent, vk::CoreContext& coreCtx);
+    ~Present();
+
     Present(const Present&) = delete;
     Present& operator=(const CoreContext&) = delete;
 
-    Present(Present&& other) noexcept {
-        device_ = other.device_;
-        swapchainContext_ = other.swapchainContext_;
-        images_ = other.images_;
-        imageViews_ = other.imageViews_;
-    }
+    Present(Present&& other) noexcept;
+    Present& operator=(Present&& other) noexcept;
 
-    Present(GLFWwindow* window, vk::CoreContext& coreCtx) {
-        device_ = coreCtx.getDevice();
-        swapchainContext_ = createSwapchain(window, coreCtx);
-        images_ = getSwapchainImages(
-            coreCtx.getDevice(), swapchainContext_.swapchain
-        );
-        imageViews_ = createImageViews(
-            coreCtx.getDevice(), images_, swapchainContext_.format
-        );
-    }
-    ~Present() {
-        for (const auto& imageView : imageViews_) {
-            vkDestroyImageView(device_, imageView, nullptr);
-        }
-
-        vkDestroySwapchainKHR(device_, swapchainContext_.swapchain, nullptr);
-    }
+    void recreateSwapchain(VkExtent2D imageExtent, CoreContext& ctx);
 
     [[nodiscard]] VkSwapchainKHR getSwapchain() {
         return swapchainContext_.swapchain;

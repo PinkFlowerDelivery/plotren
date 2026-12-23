@@ -12,7 +12,7 @@ struct SwapchainContext {
 };
 
 SwapchainContext createSwapchain(
-    GLFWwindow* window, vk::CoreContext& coreContext
+    VkExtent2D imageExtent, vk::CoreContext& coreContext
 );
 
 }  // namespace vk

@@ -11,8 +11,6 @@
 #include "vk/core/core.h"
 #include "vk/utils.h"
 
-namespace vk {
-
 VkSurfaceFormatKHR chooseSurfaceFormat(
     const std::vector<VkSurfaceFormatKHR>& availableFormats,
     VkFormat targetFormat,
@@ -29,19 +27,11 @@ VkSurfaceFormatKHR chooseSurfaceFormat(
 }
 
 VkExtent2D chooseExtent(
-    GLFWwindow* window, VkSurfaceCapabilitiesKHR capabilities
+    VkExtent2D actualExtent, VkSurfaceCapabilitiesKHR capabilities
 ) {
     if (capabilities.currentExtent.width != UINT32_MAX) {
         return capabilities.currentExtent;
     }
-
-    int32_t width, height;
-
-    glfwGetFramebufferSize(window, &width, &height);
-
-    VkExtent2D actualExtent = {
-        static_cast<uint32_t>(width), static_cast<uint32_t>(height)
-    };
 
     actualExtent.width = std::clamp(
         actualExtent.width,
@@ -58,8 +48,9 @@ VkExtent2D chooseExtent(
     return actualExtent;
 }
 
+namespace vk {
 SwapchainContext createSwapchain(
-    GLFWwindow* window, vk::CoreContext& coreContext
+    VkExtent2D imageExtent, vk::CoreContext& coreContext
 ) {
     SwapchainContext context;
 
@@ -92,7 +83,7 @@ SwapchainContext createSwapchain(
         VK_COLORSPACE_SRGB_NONLINEAR_KHR
     );
 
-    context.extent = chooseExtent(window, surfaceCapabilities);
+    context.extent = chooseExtent(imageExtent, surfaceCapabilities);
     context.format = surfaceFormat.format;
 
     std::vector<uint32_t> familyIndices;
@@ -117,7 +108,7 @@ SwapchainContext createSwapchain(
         .minImageCount = surfaceCapabilities.minImageCount + 1,
         .imageFormat = surfaceFormat.format,
         .imageColorSpace = surfaceFormat.colorSpace,
-        .imageExtent = chooseExtent(window, surfaceCapabilities),
+        .imageExtent = context.extent,
         .imageArrayLayers = 1,
         .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
         .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
@@ -136,4 +127,5 @@ SwapchainContext createSwapchain(
 
     return context;
 };
+
 }  // namespace vk
